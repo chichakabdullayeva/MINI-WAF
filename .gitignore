@@ -1,0 +1,4 @@
+obj/
+mini_waf
+waf_alerts.log
+*.d
