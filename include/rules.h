@@ -9,7 +9,7 @@
  *   level     1-4, the rule runs when the configured sensitivity >= level
  *   action    score (anomaly scoring) | deny (block on match) | log (record only)
  *   targets   comma list of PATH, URI, ARGS, QUERY_ARGS, BODY_ARGS, ARGS_NAMES,
- *             BODY, COOKIES, HEADERS, HEADER:<name>, RESPONSE_BODY, RESPONSE_HEADERS, REQUEST
+ *             BODY, COOKIES, HEADERS, HEADER:<name>, FILES, RESPONSE_BODY, RESPONSE_HEADERS, REQUEST
  *   operator  detect (argument = sqli|xss|traversal|lfi|rfi|cmdi|ssrf)
  *             builtin (argument = name of a protocol/policy check)
  *             regex (POSIX ERE, case-insensitive) | contains | pm (comma separated phrases)
@@ -49,6 +49,7 @@ enum rule_op { OP_DETECT = 0, OP_BUILTIN, OP_REGEX, OP_CONTAINS, OP_PM };
 #define TGT_RESPONSE_BODY    (1u << 9)
 #define TGT_RESPONSE_HEADERS (1u << 10)
 #define TGT_REQUEST          (1u << 11) /* whole-request builtin checks */
+#define TGT_FILES            (1u << 12) /* multipart upload file names */
 #define TGT_ARGS             (TGT_QUERY_ARGS | TGT_BODY_ARGS)
 
 /* Attack categories (bitmask so a request can carry several). */
@@ -94,8 +95,8 @@ struct ruleset {
     size_t count;
     size_t alloc;
     pthread_rwlock_t lock;
-    char custom_path[512];
-    char state_path[512];
+    char custom_path[600];
+    char state_path[600];
 };
 
 const char *severity_name(enum severity s);

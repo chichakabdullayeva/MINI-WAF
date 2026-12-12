@@ -43,7 +43,7 @@ static const struct {
     {"BODY", TGT_BODY},           {"COOKIES", TGT_COOKIES},
     {"HEADERS", TGT_HEADERS},     {"RESPONSE_BODY", TGT_RESPONSE_BODY},
     {"RESPONSE_HEADERS", TGT_RESPONSE_HEADERS},
-    {"REQUEST", TGT_REQUEST},
+    {"REQUEST", TGT_REQUEST},           {"FILES", TGT_FILES},
 };
 
 const char *severity_name(enum severity s)
@@ -574,7 +574,7 @@ bool ruleset_load(struct ruleset *rs, const char *rules_file, const char *data_d
 /* Writes a file atomically: temp file + rename. */
 static bool write_atomic(const char *path, const strbuf *content)
 {
-    char tmp[600];
+    char tmp[700];
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     FILE *f = fopen(tmp, "w");
     if (!f) {
