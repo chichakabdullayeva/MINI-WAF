@@ -11,6 +11,7 @@
  * pipelining means no desynchronisation surface).
  */
 #include <ctype.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -260,6 +261,43 @@ static bool read_body(struct ctx *x)
 
 /* ------------------------------------------------------------ policy gates */
 
+/*
+ * Requests from an already-blocked client are counted but only logged as an
+ * event once per client per 10 s window (with the number suppressed), so a
+ * flooding client cannot flush the event buffer or bloat the log.
+ */
+#define BLOCK_LOG_SLOTS 1024
+#define BLOCK_LOG_INTERVAL_MS 10000
+
+struct block_log_slot {
+    struct ip_addr ip;
+    int64_t last_ms;
+    unsigned long suppressed;
+};
+
+static struct block_log_slot block_log[BLOCK_LOG_SLOTS];
+static pthread_mutex_t block_log_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* Returns true when an event should be written; *suppressed = events skipped since the last one. */
+static bool block_log_should_record(const struct ip_addr *ip, int64_t now_ms, unsigned long *suppressed)
+{
+    struct block_log_slot *s = &block_log[ip_hash(ip) % BLOCK_LOG_SLOTS];
+    bool record;
+    pthread_mutex_lock(&block_log_lock);
+    if (!ip_equal(&s->ip, ip) || now_ms - s->last_ms >= BLOCK_LOG_INTERVAL_MS) {
+        *suppressed = ip_equal(&s->ip, ip) ? s->suppressed : 0;
+        s->ip = *ip;
+        s->last_ms = now_ms;
+        s->suppressed = 0;
+        record = true;
+    } else {
+        s->suppressed++;
+        record = false;
+    }
+    pthread_mutex_unlock(&block_log_lock);
+    return record;
+}
+
 static bool ip_gate(struct ctx *x, bool *trusted)
 {
     struct app *a = x->app;
@@ -271,6 +309,11 @@ static bool ip_gate(struct ctx *x, bool *trusted)
 
     atomic_fetch_add(&a->stats.ip_blocked, 1);
     send_block(x, 403, "Access denied", NULL);
+    stats_record(&a->stats, &x->client->peer, VERDICT_BLOCK, 1u << CAT_IPBLOCK, x->now_ms,
+                 time_mono_ms() - x->t0_mono);
+    unsigned long suppressed = 0;
+    if (!block_log_should_record(&x->client->peer, x->now_ms, &suppressed))
+        return false;
     struct waf_event e;
     base_event(x, &e, SRC_IPFILTER);
     e.action = VERDICT_BLOCK;
@@ -280,10 +323,11 @@ static bool ip_gate(struct ctx *x, bool *trusted)
              matched);
     add_synthetic_match(&e, 0, CAT_IPBLOCK, SEV_HIGH, d == IPD_DENY ? "Denylisted IP" : "Temporarily blocked IP",
                         "CLIENT_IP", reason);
-    str_copy(e.note, sizeof e.note, reason);
+    if (suppressed)
+        snprintf(e.note, sizeof e.note, "%.120s; %lu similar requests not logged", reason, suppressed);
+    else
+        str_copy(e.note, sizeof e.note, reason);
     ev_record(&a->events, &e);
-    stats_record(&a->stats, &x->client->peer, VERDICT_BLOCK, 1u << CAT_IPBLOCK, x->now_ms,
-                 time_mono_ms() - x->t0_mono);
     return false;
 }
 

@@ -15,7 +15,7 @@ client ──► Mini WAF :8080 ──► protected app :8000
 - **Anomaly scoring** with four sensitivity levels, per-rule enable/disable, custom rules, scoped false-positive exclusions and detect-only mode.
 - **Protocol hardening.** Smuggling indicators (CL+TE, obfuscated TE, duplicate or conflicting Content-Length, obs-fold, whitespace before colon), size limits, method policy and de-chunking before forwarding.
 - **Operations.** Per-IP token-bucket rate limiting, CIDR allow/deny lists, expiring temporary blocks, multi-vector attack correlation, JSON-lines logs with secret redaction.
-- **Tested hard.** 73 C unit tests (691 checks) under AddressSanitizer and UndefinedBehaviorSanitizer, a mutation fuzzer (1.3M+ iterations clean), and 46 end-to-end tests that send real traffic. Those include a Playwright test that clicks every dashboard control. CI runs everything with gcc and clang.
+- **Tested hard.** 73 C unit tests (691 checks) under AddressSanitizer and UndefinedBehaviorSanitizer, a mutation fuzzer (1.3M+ iterations clean), and 47 end-to-end tests that send real traffic. Those include a Playwright test that clicks every dashboard control. CI runs everything with gcc and clang.
 
 ---
 
@@ -251,7 +251,7 @@ The default set ships 43 rules. Custom rules (ids ≥ 100000) are created from t
 ```sh
 make test               # 73 C unit tests / 691 checks, ASan + UBSan
 make fuzz               # mutation fuzzer (FUZZ_ITERATIONS=200000 by default), ASan + UBSan
-make integration        # 46 end-to-end tests against build/miniwaf
+make integration        # 47 end-to-end tests against build/miniwaf
 make integration-asan   # same, against the sanitizer build (fails on any sanitizer report)
 make check              # unit + fuzz + integration-asan
 ```

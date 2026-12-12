@@ -31,6 +31,11 @@ trap cleanup EXIT INT TERM
 
 python3 testapp/app.py --port 8000 --quiet &
 APP_PID=$!
+# wait for the backend so the WAF's first health probe succeeds
+for _ in $(seq 50); do
+  (exec 3<>/dev/tcp/127.0.0.1/8000) 2>/dev/null && break
+  sleep 0.1
+done
 ./build/miniwaf -c config/miniwaf.conf &
 WAF_PID=$!
 sleep 1

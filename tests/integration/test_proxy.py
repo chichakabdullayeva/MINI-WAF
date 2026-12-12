@@ -244,6 +244,16 @@ class AccessControl(WafTestCase):
         w.api("POST", "/api/ip", {"list": "allow", "cidr": good, "note": "pentest box"})
         self.assertEqual(w.get(w.query("/search", q="<script>alert(1)</script>"), source=good).status, 200)
 
+    def test_blocked_client_does_not_flood_event_log(self):
+        w = self.waf
+        src = next_source_ip()
+        w.api("POST", "/api/ip", {"list": "deny", "cidr": src, "note": "flood test"})
+        before = w.api("GET", "/api/stats").json()["ip_blocked"]
+        for _ in range(30):
+            self.assertEqual(w.get("/", source=src).status, 403)
+        self.assertEqual(w.api("GET", "/api/stats").json()["ip_blocked"] - before, 30)
+        self.assertEqual(len(w.events(source="ipfilter", ip=src)), 1)
+
     def test_cidr_denylist(self):
         w = self.waf
         w.api("POST", "/api/ip", {"list": "deny", "cidr": "127.200.0.0/16", "note": "range"})

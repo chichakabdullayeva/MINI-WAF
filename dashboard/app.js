@@ -316,7 +316,9 @@ function renderActivity(timeline) {
 }
 
 function renderCategories(cats) {
-  const attack = Object.entries(cats).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  /* IP blocks and rate limiting are enforcement outcomes, not attack classes (they have their own KPIs) */
+  const attack = Object.entries(cats).filter(([k, v]) => v > 0 && k !== 'ipblock' && k !== 'ratelimit')
+    .sort((a, b) => b[1] - a[1]);
   const box = $('#chart-categories');
   if (!attack.length) {
     fill(box, h('div', { class: 'empty', text: 'No attacks recorded yet.' }));
