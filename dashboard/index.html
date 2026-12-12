@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini WAF · Security Console</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- authentication -->
+  <div id="login" class="login hidden">
+    <form id="login-form" class="login-card" autocomplete="off">
+      <div class="brand big"><span class="logo">◆</span> Mini WAF</div>
+      <p class="muted">Enter the admin token to open the security console.</p>
+      <label for="token-input">Admin token</label>
+      <input id="token-input" type="password" required minlength="16" placeholder="WAF_ADMIN_TOKEN or data/admin.token">
+      <button type="submit" class="btn primary">Sign in</button>
+      <p id="login-error" class="error-text"></p>
+    </form>
+  </div>
+
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <div class="brand"><span class="logo">◆</span> Mini WAF <span class="muted small">security console</span></div>
+      <div class="status-pills">
+        <span id="pill-mode" class="pill">mode</span>
+        <span id="pill-upstream" class="pill">upstream</span>
+        <span id="pill-uptime" class="pill muted">uptime</span>
+      </div>
+      <div class="top-actions">
+        <label class="switch-label"><input id="auto-refresh" type="checkbox" checked> Live</label>
+        <button id="refresh-now" class="btn ghost" title="Refresh now">↻</button>
+        <button id="logout" class="btn ghost">Sign out</button>
+      </div>
+    </header>
+
+    <nav class="tabs" id="tabs">
+      <button data-view="overview" class="tab active">Overview</button>
+      <button data-view="events" class="tab">Events</button>
+      <button data-view="rules" class="tab">Rules</button>
+      <button data-view="ip" class="tab">IP Access</button>
+      <button data-view="exclusions" class="tab">Exclusions</button>
+      <button data-view="playground" class="tab">Playground</button>
+      <button data-view="settings" class="tab">Settings</button>
+    </nav>
+
+    <main>
+      <!-- OVERVIEW -->
+      <section id="view-overview" class="view">
+        <div class="kpis" id="kpis"></div>
+        <div class="grid two">
+          <div class="card">
+            <div class="card-head"><h2>Request activity</h2><span class="muted small">last 60 minutes, per minute</span></div>
+            <div id="chart-activity" class="chart"></div>
+            <div class="legend">
+              <span><i class="sw allowed"></i>Allowed</span><span><i class="sw detected"></i>Detected</span><span><i class="sw blocked"></i>Blocked</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Attack distribution</h2><span class="muted small">by category, since start</span></div>
+            <div id="chart-categories" class="bars"></div>
+          </div>
+        </div>
+        <div class="grid three">
+          <div class="card span2">
+            <div class="card-head"><h2>Recent security events</h2><button class="btn link" data-goto="events">View all →</button></div>
+            <table class="table compact"><thead><tr><th>Time</th><th>Action</th><th>Client</th><th>Request</th><th>Finding</th></tr></thead>
+              <tbody id="recent-events"></tbody></table>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>System health</h2></div>
+            <dl id="health" class="kv"></dl>
+          </div>
+        </div>
+        <div class="grid two">
+          <div class="card">
+            <div class="card-head"><h2>Top attacking IPs</h2></div>
+            <table class="table compact"><thead><tr><th>IP</th><th>Blocked</th><th>Detected</th><th>Categories</th><th></th></tr></thead>
+              <tbody id="top-ips"></tbody></table>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Most triggered rules</h2></div>
+            <table class="table compact"><thead><tr><th>Rule</th><th>Message</th><th>Hits</th></tr></thead>
+              <tbody id="top-rules"></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- EVENTS -->
+      <section id="view-events" class="view hidden">
+        <form id="event-filters" class="filters card">
+          <select name="action"><option value="">Any action</option><option>BLOCK</option><option>DETECT</option><option>ALLOW</option></select>
+          <select name="category" id="filter-category"><option value="">Any category</option></select>
+          <select name="severity"><option value="">Any severity</option><option value="low">≥ low</option><option value="medium">≥ medium</option><option value="high">≥ high</option><option value="critical">critical</option></select>
+          <select name="source"><option value="">Any source</option><option>request</option><option>response</option><option>protocol</option><option>ratelimit</option><option>ipfilter</option><option>correlation</option></select>
+          <input name="ip" placeholder="Client IP">
+          <input name="q" placeholder="Search path, rule, reason, evidence, request id" class="grow">
+          <button class="btn primary" type="submit">Apply</button>
+          <button class="btn ghost" type="button" id="filters-reset">Reset</button>
+        </form>
+        <div class="card">
+          <table class="table"><thead><tr><th>#</th><th>Time</th><th>Action</th><th>Severity</th><th>Client</th><th>Request</th><th>Categories</th><th>Score</th></tr></thead>
+            <tbody id="events-body"></tbody></table>
+          <div class="pager">
+            <button class="btn ghost" id="events-prev">← Newer</button>
+            <span id="events-page" class="muted"></span>
+            <button class="btn ghost" id="events-next">Older →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RULES -->
+      <section id="view-rules" class="view hidden">
+        <div class="card filters">
+          <select id="rules-category"><option value="">All categories</option></select>
+          <select id="rules-state"><option value="">Enabled and disabled</option><option value="on">Enabled</option><option value="off">Disabled</option><option value="custom">Custom only</option></select>
+          <input id="rules-search" class="grow" placeholder="Filter by id, message or pattern">
+          <button class="btn primary" id="rule-new-toggle" type="button">New custom rule</button>
+        </div>
+        <form id="rule-form" class="card form-grid hidden">
+          <h2 class="full">Create custom rule</h2>
+          <label>Category<select name="category" id="rule-form-category"></select></label>
+          <label>Severity<select name="severity"><option>low</option><option>medium</option><option selected>high</option><option>critical</option></select></label>
+          <label>Level<select name="level"><option value="1">1 (always)</option><option value="2">2</option><option value="3">3</option><option value="4">4 (paranoid)</option></select></label>
+          <label>Action<select name="action"><option value="score">score (anomaly)</option><option value="deny">deny (block on match)</option><option value="log">log only</option></select></label>
+          <label>Operator<select name="operator"><option value="contains">contains</option><option value="pm">phrase list (comma separated)</option><option value="regex">regex (POSIX ERE)</option></select></label>
+          <label>Targets<input name="targets" value="ARGS" required title="PATH, URI, ARGS, QUERY_ARGS, BODY_ARGS, ARGS_NAMES, BODY, COOKIES, HEADERS, HEADER:Name, FILES, RESPONSE_BODY"></label>
+          <label class="full">Pattern / argument<input name="argument" required placeholder="e.g. wp-config.php or union\s+select"></label>
+          <label class="full">Message<input name="message" required maxlength="150" placeholder="Shown in events and logs"></label>
+          <p class="full muted small">Targets: PATH, URI, ARGS, QUERY_ARGS, BODY_ARGS, ARGS_NAMES, BODY, COOKIES, HEADERS, HEADER:&lt;name&gt;, FILES, RESPONSE_BODY. Values are decoded and lower-cased before matching.</p>
+          <div class="full actions"><button class="btn primary" type="submit">Create rule</button><button class="btn ghost" type="button" id="rule-form-cancel">Cancel</button></div>
+        </form>
+        <div class="card">
+          <table class="table"><thead><tr><th>On</th><th>ID</th><th>Category</th><th>Severity</th><th>Lvl</th><th>Action</th><th>Targets</th><th>Operator</th><th>Message</th><th>Hits</th><th></th></tr></thead>
+            <tbody id="rules-body"></tbody></table>
+        </div>
+      </section>
+
+      <!-- IP ACCESS -->
+      <section id="view-ip" class="view hidden">
+        <div class="grid two">
+          <form id="ip-form" class="card form-grid">
+            <h2 class="full">Allow / deny list</h2>
+            <label>List<select name="list"><option value="deny">Denylist (always block)</option><option value="allow">Allowlist (trusted, not inspected)</option></select></label>
+            <label>IP or CIDR<input name="cidr" required placeholder="203.0.113.0/24 or 2001:db8::/32"></label>
+            <label class="full">Note<input name="note" maxlength="120" placeholder="Why is this entry here?"></label>
+            <div class="full actions"><button class="btn primary" type="submit">Add entry</button></div>
+          </form>
+          <form id="temp-form" class="card form-grid">
+            <h2 class="full">Temporary block</h2>
+            <label>IP address<input name="ip" required placeholder="198.51.100.23"></label>
+            <label>Duration (seconds)<input name="seconds" type="number" min="1" max="2592000" value="900" required></label>
+            <label class="full">Reason<input name="reason" maxlength="120" placeholder="Manual block"></label>
+            <div class="full actions"><button class="btn danger" type="submit">Block temporarily</button></div>
+          </form>
+        </div>
+        <div class="grid three">
+          <div class="card"><div class="card-head"><h2>Denylist</h2></div><table class="table compact"><thead><tr><th>CIDR</th><th>Note</th><th>Hits</th><th></th></tr></thead><tbody id="ip-deny"></tbody></table></div>
+          <div class="card"><div class="card-head"><h2>Allowlist</h2></div><table class="table compact"><thead><tr><th>CIDR</th><th>Note</th><th>Hits</th><th></th></tr></thead><tbody id="ip-allow"></tbody></table></div>
+          <div class="card"><div class="card-head"><h2>Temporary blocks</h2></div><table class="table compact"><thead><tr><th>IP</th><th>Reason</th><th>Expires</th><th></th></tr></thead><tbody id="ip-temp"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- EXCLUSIONS -->
+      <section id="view-exclusions" class="view hidden">
+        <form id="excl-form" class="card form-grid">
+          <h2 class="full">Add false-positive exclusion</h2>
+          <label>Rule ID<input name="rule_id" type="number" min="0" value="" placeholder="0 = all rules" required></label>
+          <label>Path prefix<input name="path_prefix" placeholder="/cms/editor"></label>
+          <label>Parameter / header / cookie<input name="param" placeholder="content (empty = any)"></label>
+          <label>Note<input name="note" maxlength="120" placeholder="Reason for the exclusion"></label>
+          <p class="full muted small">Tip: open an event and use <b>Mark as false positive</b> to create a correctly scoped exclusion automatically.</p>
+          <div class="full actions"><button class="btn primary" type="submit">Add exclusion</button></div>
+        </form>
+        <div class="card">
+          <table class="table"><thead><tr><th>ID</th><th>Rule</th><th>Path prefix</th><th>Parameter</th><th>Note</th><th>Created</th><th></th></tr></thead>
+            <tbody id="excl-body"></tbody></table>
+        </div>
+      </section>
+
+      <!-- PLAYGROUND -->
+      <section id="view-playground" class="view hidden">
+        <div class="grid two">
+          <form id="pg-form" class="card form-grid">
+            <h2 class="full">Test a request (dry run)</h2>
+            <p class="full muted small">The request is inspected with the live rules and settings. Nothing is forwarded, logged or counted.</p>
+            <div class="full presets" id="pg-presets"></div>
+            <label>Method<select name="method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>OPTIONS</option><option>TRACE</option></select></label>
+            <label>Path and query<input name="path" value="/search?q=hiking+boots" required></label>
+            <label class="full">Headers (one "Name: value" per line)<textarea name="headers" rows="3">User-Agent: Mozilla/5.0</textarea></label>
+            <label class="full">Body<textarea name="body" rows="4"></textarea></label>
+            <div class="full actions"><button class="btn primary" type="submit">Inspect</button></div>
+          </form>
+          <div class="card" id="pg-result"><div class="empty">Run an inspection to see the verdict.</div></div>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section id="view-settings" class="view hidden">
+        <form id="settings-form" class="card form-grid">
+          <h2 class="full">Detection</h2>
+          <label>Mode<select name="mode"><option value="block">Block</option><option value="detect">Detect only (monitor)</option><option value="off">Off (pass through)</option></select></label>
+          <label>Sensitivity<select name="sensitivity"><option value="1">1 · Low</option><option value="2">2 · Balanced</option><option value="3">3 · High</option><option value="4">4 · Paranoid</option></select></label>
+          <label>Block threshold<input name="block_threshold" type="number" min="0" max="1000"><span class="hint">0 = automatic from sensitivity</span></label>
+          <label>Allowed methods<input name="allowed_methods"></label>
+          <h2 class="full">Rate limiting</h2>
+          <label class="check"><input type="checkbox" name="rate_limit_enabled"> Enabled</label>
+          <label>Requests per second<input name="rate_limit_rps" type="number" step="0.1" min="0"></label>
+          <label>Burst<input name="rate_limit_burst" type="number" min="1"></label>
+          <label>Block after violations/min<input name="rate_limit_block_after" type="number" min="0"><span class="hint">0 = never escalate</span></label>
+          <label>Temporary block (s)<input name="temp_block_seconds" type="number" min="1"></label>
+          <h2 class="full">Correlation</h2>
+          <label class="check"><input type="checkbox" name="correlation_enabled"> Enabled</label>
+          <label>Window (s)<input name="correlation_window_seconds" type="number" min="5"></label>
+          <label>Min attack classes<input name="correlation_min_categories" type="number" min="2"></label>
+          <label>Min blocked requests<input name="correlation_min_blocks" type="number" min="1"></label>
+          <h2 class="full">Requests &amp; responses</h2>
+          <label>Max body bytes<input name="max_body_bytes" type="number" min="0"></label>
+          <label>Max arguments<input name="max_args" type="number" min="1"></label>
+          <label>Max argument length<input name="max_arg_length" type="number" min="16"></label>
+          <label class="check"><input type="checkbox" name="response_inspection"> Inspect responses for leaks</label>
+          <label class="check"><input type="checkbox" name="security_headers"> Add security headers</label>
+          <label class="check"><input type="checkbox" name="strip_server_headers"> Strip Server / X-Powered-By</label>
+          <label class="check"><input type="checkbox" name="log_allowed"> Log allowed requests</label>
+          <div class="full actions"><button class="btn primary" type="submit">Save settings</button><button class="btn ghost" type="button" id="settings-reload">Discard changes</button><button class="btn danger" type="button" id="stats-reset">Reset statistics</button></div>
+        </form>
+        <div class="card"><div class="card-head"><h2>Static configuration</h2><span class="muted small">restart required to change</span></div><dl id="static-config" class="kv"></dl></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- event detail drawer -->
+  <aside id="drawer" class="drawer hidden" aria-hidden="true">
+    <div class="drawer-head"><h2 id="drawer-title">Event</h2><button class="btn ghost" id="drawer-close">✕</button></div>
+    <div id="drawer-body"></div>
+  </aside>
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>
