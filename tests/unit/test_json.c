@@ -31,6 +31,16 @@ TEST(json_parse_escapes)
     json_free(v);
 }
 
+TEST(json_empty_strings)
+{
+    struct json_value *v = parse("{\"a\":\"\",\"\":\"b\"}");
+    CHECK(v != NULL);
+    CHECK_STR(json_get_string(v, "a"), "");
+    CHECK_INT(strlen(json_get_string(v, "a")), 0);
+    CHECK_STR(json_get_string(v, ""), "b");
+    json_free(v);
+}
+
 TEST(json_rejects_invalid)
 {
     CHECK(parse("{") == NULL);

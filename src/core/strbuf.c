@@ -66,6 +66,7 @@ bool sb_reserve(strbuf *sb, size_t extra)
     }
     sb->data = p;
     sb->alloc = n;
+    sb->data[sb->len] = '\0'; /* the buffer is a valid C string from its first allocation */
     return true;
 }
 

@@ -19,6 +19,16 @@ TEST(strbuf_append_and_printf)
     sb_free(&sb);
 }
 
+TEST(strbuf_empty_append_is_terminated)
+{
+    strbuf sb;
+    sb_init(&sb, 0);
+    CHECK(sb_append(&sb, "", 0));
+    CHECK(sb.data != NULL);
+    CHECK_INT(strlen(sb.data), 0);
+    sb_free(&sb);
+}
+
 TEST(strbuf_respects_cap)
 {
     strbuf sb;
