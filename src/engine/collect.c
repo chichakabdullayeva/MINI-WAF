@@ -284,7 +284,12 @@ static void collect_multipart(struct collection *c, const char *body, size_t len
         }
         if (name[0])
             add_value(c, TGT_ARGS_NAMES, name, strlen(name), name, strlen(name), false);
-        if (clen > 0 && mostly_text(content, clen)) {
+        /*
+         * File contents are data, not parameters: running injection detectors
+         * over uploaded documents or source files produces false positives.
+         * Only the file name is inspected (traversal, dangerous extensions).
+         */
+        if (!filename[0] && clen > 0 && mostly_text(content, clen)) {
             size_t ilen = clen > cfg->max_arg_length ? cfg->max_arg_length : clen;
             add_value(c, TGT_BODY_ARGS, name, strlen(name), content, ilen, false);
         }

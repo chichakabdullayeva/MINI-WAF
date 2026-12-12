@@ -110,6 +110,16 @@ TEST(engine_inspects_form_json_multipart_and_cookies)
             "Content-Type: image/png\r\n\r\n\x89PNG\x01\x02\x03\r\n--XyZ--\r\n", &in);
     CHECK(has_rule(&in, 1108));
 
+    /* uploaded file contents are not treated as parameters (no false positives on scripts/docs) */
+    inspect("POST /upload HTTP/1.1\r\nHost: a\r\n" UA "Content-Type: multipart/form-data; boundary=B\r\n\r\n"
+            "--B\r\nContent-Disposition: form-data; name=\"doc\"; filename=\"notes.txt\"\r\n\r\n"
+            "run: python3 app.py; cat /etc/passwd | grep root\nSELECT a, b FROM t WHERE x = 1\r\n--B--\r\n", &in);
+    CHECK_INT(in.verdict, VERDICT_ALLOW);
+    /* but a malicious regular form field in the same request is still caught */
+    inspect("POST /upload HTTP/1.1\r\nHost: a\r\n" UA "Content-Type: multipart/form-data; boundary=B\r\n\r\n"
+            "--B\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\n<svg onload=alert(1)>\r\n--B--\r\n", &in);
+    CHECK_INT(in.verdict, VERDICT_BLOCK);
+
     inspect("GET / HTTP/1.1\r\nHost: a\r\n" UA "Cookie: pref=..%2f..%2f..%2fetc%2fpasswd\r\n\r\n", &in);
     CHECK_INT(in.verdict, VERDICT_BLOCK);
 }
