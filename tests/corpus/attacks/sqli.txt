@@ -1,0 +1,29 @@
+# SQL injection payloads (one per line). Sent as query parameters by the integration tests.
+' OR '1'='1
+' OR 1=1--
+admin'--
+admin' #
+1' OR '1'='1' --
+1 OR 1=1
+" OR ""="
+') OR ('a'='a
+1 UNION SELECT username, password FROM users
+-1' UNION ALL SELECT NULL,NULL,@@version-- -
+1 UNION/**/SELECT/**/1,2,3
+1'; DROP TABLE users;--
+1; DELETE FROM accounts WHERE 1=1
+1' AND SLEEP(5)--
+1 AND BENCHMARK(5000000,MD5(1))
+'; WAITFOR DELAY '0:0:5'--
+1' AND extractvalue(1,concat(0x7e,version()))--
+' UNION SELECT table_name FROM information_schema.tables--
+1 /*!50000UNION*/ /*!50000SELECT*/ 1,2
+x' AND 1=(SELECT COUNT(*) FROM users)--
+1' or true--
+' INTO OUTFILE '/var/www/shell.php
+1;exec xp_cmdshell('dir')
+1' AND ascii(substring((select password from users limit 1),1,1))>64--
+1' AND pg_sleep(10)--
+' or 'x'='x
+1' ORDER BY 10--
+' UNION SELECT NULL--

