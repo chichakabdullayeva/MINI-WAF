@@ -110,7 +110,7 @@ static size_t mutate(const char *in, size_t len, char *out, size_t cap)
                 n = len - start;
             if (len + n <= cap) {
                 memmove(out + pos + n, out + pos, len - pos);
-                memcpy(out + pos, out + start + (start >= pos ? n : 0), n);
+                memmove(out + pos, out + start + (start >= pos ? n : 0), n); /* same buffer: may overlap */
                 len += n;
             }
             break;
