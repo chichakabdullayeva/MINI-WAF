@@ -1,0 +1,31 @@
+# Build output
+build/
+*.o
+*.d
+*.a
+*.so
+
+# Runtime state and logs (created by the WAF at run time)
+data/*
+!data/.gitkeep
+logs/*
+!logs/.gitkeep
+*.log
+*.jsonl
+
+# Local configuration and secrets
+.env
+*.pem
+*.key
+*.crt
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
