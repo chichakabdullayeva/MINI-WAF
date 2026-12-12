@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.cc }} build, unit tests, fuzzing, integration
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev openssl python3
+
+      - name: Release build (strict warnings)
+        run: make CC=${{ matrix.cc }}
+
+      - name: Validate configuration and rules
+        run: ./build/miniwaf -t -c config/miniwaf.conf
+
+      - name: Unit tests (ASan + UBSan)
+        run: make CC=${{ matrix.cc }} test
+
+      - name: Mutation fuzzing (ASan + UBSan)
+        run: make CC=${{ matrix.cc }} fuzz FUZZ_ITERATIONS=150000
+
+      - name: Integration tests against the sanitizer build
+        run: make CC=${{ matrix.cc }} integration-asan
+
+      - name: Build without TLS
+        run: make CC=${{ matrix.cc }} TLS=0 BUILD=build-notls
