@@ -179,12 +179,27 @@ static void analyse_url(const char *s, size_t len, size_t at, size_t scheme_len,
                        obf ? " (obfuscated IP notation)" : "");
         break;
     case HOST_PRIVATE:
-        det_result_set(r, obf || userinfo ? 85 : 70, s, len, at, "SSRF to internal network address %s%s", host,
+        det_result_set(r, obf || userinfo ? 85 : 80, s, len, at, "SSRF to internal network address %s%s", host,
                        obf ? " (obfuscated IP notation)" : "");
         break;
-    case HOST_REBIND:
-        det_result_set(r, 70, s, len, at, "SSRF via DNS rebinding / wildcard DNS host %s", host);
+    case HOST_REBIND: {
+        /* "127.0.0.1.nip.io" embeds the address it resolves to */
+        struct in_addr embedded;
+        char lead[64];
+        size_t ll = 0;
+        int dots = 0;
+        while (host[ll] && ll < sizeof lead - 1 && (isdigit((unsigned char)host[ll]) || host[ll] == '.')) {
+            if (host[ll] == '.' && ++dots == 4)
+                break;
+            lead[ll] = host[ll];
+            ll++;
+        }
+        lead[ll] = '\0';
+        bool internal = dots == 4 && inet_aton(lead, &embedded) && classify_v4(ntohl(embedded.s_addr)) != HOST_PUBLIC;
+        det_result_set(r, internal ? 85 : 70, s, len, at, "SSRF via wildcard DNS host %s%s", host,
+                       internal ? " (resolves to an internal address)" : "");
         break;
+    }
     case HOST_PUBLIC:
         if (obf)
             det_result_set(r, 45, s, len, at, "URL with obfuscated numeric host %s", host);

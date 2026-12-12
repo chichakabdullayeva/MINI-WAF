@@ -155,7 +155,7 @@ static size_t scan_tag(const char *s, size_t len, size_t i, struct det_result *r
                  (mem_icase_find(s + vstart, vend - vstart, "expression(") ||
                   mem_icase_find(s + vstart, vend - vstart, "javascript:") ||
                   mem_icase_find(s + vstart, vend - vstart, "behavior:")))
-            det_result_set(r, 75, s, len, an, "script in style attribute of <%s>", name);
+            det_result_set(r, 85, s, len, an, "script in style attribute of <%s>", name);
         else if (has_value) {
             for (size_t k = 0; k < ARRAY_LEN(url_attrs); k++) {
                 if (strcmp(attr, url_attrs[k]) != 0)

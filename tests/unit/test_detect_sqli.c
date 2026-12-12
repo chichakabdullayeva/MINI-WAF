@@ -28,7 +28,29 @@ static const char *const sqli_attacks[] = {
     "1;exec xp_cmdshell('dir')",
     "%2527%2520or%25201%253D1--",
     "1' AND ascii(substring((select password from users limit 1),1,1))>64--",
+    "1' ORDER BY 10--",
+    "1; SET @a = 1",
 };
+
+/* These must score as critical (>= 80) so they block on their own at default sensitivity. */
+static const char *const sqli_critical[] = {
+    "1' AND extractvalue(1,concat(0x7e,version()))--",
+    "1' AND ascii(substring((select password from users limit 1),1,1))>64--",
+    "1' ORDER BY 10--",
+    "1'; DROP TABLE users;--",
+    "' OR '1'='1",
+};
+
+TEST(sqli_strong_signals_are_critical)
+{
+    struct det_result r;
+    for (size_t i = 0; i < ARRAY_LEN(sqli_critical); i++) {
+        int s = run_detector(det_sqli, sqli_critical[i], "q", &r);
+        if (s < 80)
+            fprintf(stderr, "    %d %s (%s)\n", s, sqli_critical[i], r.reason);
+        CHECK(s >= 80);
+    }
+}
 
 static const char *const sqli_benign[] = {
     "O'Brien",
@@ -53,6 +75,9 @@ static const char *const sqli_benign[] = {
     "update: we moved to a new office",
     "and/or",
     "SELECT",
+    "Terms; set by the company",
+    "Note; select the blue one",
+    "Shipping; update address in your profile",
 };
 
 TEST(sqli_detects_attacks_and_allows_benign)

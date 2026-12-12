@@ -32,7 +32,7 @@
 1105 | policy    | low      | 3 | score | REQUEST | builtin | param_pollution     | HTTP parameter pollution (duplicate parameters)
 1106 | policy    | medium   | 1 | score | PATH    | regex   | /\.(git|svn|hg|bzr)(/|$)|/\.(env|htaccess|htpasswd|ds_store)$|\.(bak|old|orig|swp|sql|db|sqlite|config|ini|log|pem|key)$ | Access to sensitive or backup file
 1107 | policy    | medium   | 2 | score | PATH    | pm      | /wp-admin/install.php,/phpmyadmin,/server-status,/actuator/env,/actuator/heapdump,/.aws/credentials,/cgi-bin/,/manager/html,/console/login | Probe for administrative or debug endpoint
-1108 | policy    | high     | 1 | score | FILES   | regex   | \.(php[0-9]?|phtml|phar|jsp|jspx|asp|aspx|ashx|cer|exe|dll|sh|bash|cgi|pl|py|htaccess|svg)$ | Dangerous file type in upload
+1108 | policy    | critical | 1 | score | FILES   | regex   | \.(php[0-9]?|phtml|phar|jsp|jspx|asp|aspx|ashx|cer|exe|dll|sh|bash|cgi|pl|py|htaccess)$ | Executable file type in upload
 
 # ---------------------------------------------------------------- scanners
 1201 | scanner   | high     | 1 | score | HEADER:User-Agent | pm | sqlmap,nikto,nmap,masscan,acunetix,nessus,openvas,wpscan,dirbuster,gobuster,feroxbuster,ffuf,wfuzz,hydra,zgrab,nuclei,havij,w3af,arachni,skipfish,jaeles,commix,xsstrike,dalfox,whatweb,burpcollaborator | Known attack tool User-Agent

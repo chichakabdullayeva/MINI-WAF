@@ -99,7 +99,7 @@ static void check_command_at(const char *s, size_t len, size_t sep_at, size_t p,
         return;
     bool arg = looks_like_arg(s, len, end);
     if (strong && (arg || strong_sep))
-        det_result_set(r, strong_sep ? 85 : 75, s, len, sep_at, "command injection: '%s' after %s", cmd, sep);
+        det_result_set(r, strong_sep ? 85 : (arg ? 80 : 75), s, len, sep_at, "command injection: '%s' after %s", cmd, sep);
     else if (weak && arg)
         det_result_set(r, strong_sep ? 80 : 65, s, len, sep_at, "command injection: '%s' after %s", cmd, sep);
     else

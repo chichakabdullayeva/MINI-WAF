@@ -88,7 +88,8 @@ int det_lfi(const char *s, size_t len, const struct det_ctx *ctx, struct det_res
             bool special = strcmp(f, "sam") == 0;
             if (left && right && (!special || (at > 0 && (s[at - 1] == '/' || s[at - 1] == '\\') &&
                                                mem_icase_find(s, len, "config")))) {
-                det_result_set(r, has_up ? 95 : (at == 0 || s[at - 1] != '/' ? 60 : 80), s, len, at,
+                bool sep = at > 0 && (s[at - 1] == '/' || s[at - 1] == '\\');
+                det_result_set(r, has_up ? 95 : (sep ? 80 : 60), s, len, at,
                                "access to sensitive file %s%s", f, has_up ? " via traversal" : "");
                 break;
             }

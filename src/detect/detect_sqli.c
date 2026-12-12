@@ -314,6 +314,9 @@ static bool numeric_compare_true(const char *s, const struct token *a, const str
 
 static const char *const time_funcs[] = {"sleep", "benchmark", "pg_sleep", "dbms_lock.sleep",
                                          "dbms_pipe.receive_message"};
+/* error-based extraction primitives: practically never seen outside of SQL injection */
+static const char *const error_funcs[] = {"extractvalue", "updatexml", "exp", "name_const", "geometrycollection",
+                                          "polygon", "multipoint", "json_keys", "gtid_subset"};
 static const char *const danger_funcs[] = {
     "load_file", "extractvalue", "updatexml", "xp_cmdshell", "sp_executesql", "utl_inaddr.get_host_address",
     "utl_http.request", "dbms_xmlgen.getxml", "group_concat", "version", "database", "current_user",
@@ -371,14 +374,15 @@ static void analyse(const char *buf, size_t len, size_t prefix, const char *orig
 
         /* SELECT <expr> FROM */
         if ((a->type == T_KEYWORD || a->type == T_FUNCTION) && strcmp(a->text, "select") == 0) {
-            bool structured = false;
+            bool structured = i > 0 && t[i - 1].type == T_LPAREN; /* subquery: (select ...) */
             for (size_t k = i + 1; k < n && k < i + 24; k++) {
                 if (t[k].type == T_COMMA || t[k].type == T_FUNCTION || t[k].type == T_VARIABLE ||
                     (t[k].type == T_OPERATOR && !strcmp(t[k].text, "*")))
                     structured = true;
                 if (t[k].type == T_KEYWORD && !strcmp(t[k].text, "from")) {
                     int sc = structured ? 70 : 35;
-                    det_result_set(r, sc + bonus, orig, orig_len, AT(*a), "SELECT ... FROM statement");
+                    det_result_set(r, sc + bonus, orig, orig_len, AT(*a),
+                                   i > 0 && t[i - 1].type == T_LPAREN ? "subquery (SELECT ... FROM)" : "SELECT ... FROM statement");
                     break;
                 }
             }
@@ -393,10 +397,26 @@ static void analyse(const char *buf, size_t len, size_t prefix, const char *orig
                                                "alter", "truncate", "exec", "execute", "declare",
                                                "shutdown", "grant", "waitfor", "set", "replace", "merge"};
             if (in_list(b->text, stmt, ARRAY_LEN(stmt))) {
+                /*
+                 * "; set by the company" is prose; "; set @a=1", "; drop table t" and
+                 * "; select * from t" are not. Require SQL structure after the keyword.
+                 */
+                static const char *const structural[] = {"from", "into", "table", "database", "values",
+                                                         "where", "delay", "procedure", "set", "all"};
+                bool sql_like = false;
+                size_t end = n < j + 12 ? n : j + 12;
+                for (size_t k = j + 1; k < end && !sql_like; k++)
+                    sql_like = t[k].type == T_OPERATOR || t[k].type == T_FUNCTION || t[k].type == T_VARIABLE ||
+                               t[k].type == T_STRING || t[k].type == T_COMMENT || t[k].type == T_LPAREN ||
+                               (t[k].type == T_KEYWORD && in_list(t[k].text, structural, ARRAY_LEN(structural)));
                 size_t k = next_nc(lx, j + 1);
-                bool followed = k < n && t[k].type != T_COMMENT;
-                det_result_set(r, (followed ? 85 : 60) + bonus, orig, orig_len, AT(*a),
-                               "stacked query (; %s)", b->text);
+                bool ends_here = k >= n;
+                if (sql_like)
+                    det_result_set(r, 85 + bonus, orig, orig_len, AT(*a), "stacked query (; %s)", b->text);
+                else if (ends_here)
+                    det_result_set(r, 60 + bonus, orig, orig_len, AT(*a), "stacked query (; %s)", b->text);
+                else
+                    det_result_set(r, 35, orig, orig_len, AT(*a), "statement keyword after ';' (%s)", b->text);
             }
         }
 
@@ -425,6 +445,8 @@ static void analyse(const char *buf, size_t len, size_t prefix, const char *orig
         if (a->type == T_FUNCTION) {
             if (in_list(a->text, time_funcs, ARRAY_LEN(time_funcs)))
                 det_result_set(r, 85 + bonus, orig, orig_len, AT(*a), "time-based injection (%s)", a->text);
+            else if (in_list(a->text, error_funcs, ARRAY_LEN(error_funcs)) && (broke_out || i > 0))
+                det_result_set(r, 80 + bonus, orig, orig_len, AT(*a), "error-based injection (%s)", a->text);
             else if (in_list(a->text, danger_funcs, ARRAY_LEN(danger_funcs))) {
                 /* only meaningful next to other SQL structure */
                 bool ctx = broke_out;
@@ -473,12 +495,22 @@ static void analyse(const char *buf, size_t len, size_t prefix, const char *orig
                 if (truthy && tail_ok)
                     det_result_set(r, 80, orig, orig_len, AT(*a), "boolean injection (%s %s)", a->text, t[k].text);
                 else if (t[k].type == T_FUNCTION || t[k].type == T_LPAREN || t[k].type == T_VARIABLE)
-                    det_result_set(r, 70, orig, orig_len, AT(*a), "boolean condition injected after string break (%s)",
+                    det_result_set(r, 80, orig, orig_len, AT(*a), "blind injection: %s condition after string break",
                                    a->text);
             } else if (k < n && i > 0 && t[i - 1].type == T_NUMBER && is_or &&
                        t[k].type == T_NUMBER && (k + 1 >= n || t[k + 1].type == T_COMMENT)) {
                 det_result_set(r, 60, orig, orig_len, AT(*a), "numeric boolean injection (%s %s)", a->text, t[k].text);
             }
+        }
+    }
+
+    /* string break followed by ORDER BY / GROUP BY <n>: column enumeration */
+    if (broke_out) {
+        for (size_t k = 1; k + 2 < n && k < 4; k++) {
+            if (t[k].type == T_KEYWORD && (!strcmp(t[k].text, "order") || !strcmp(t[k].text, "group")) &&
+                t[k + 1].type == T_KEYWORD && !strcmp(t[k + 1].text, "by") && t[k + 2].type == T_NUMBER)
+                det_result_set(r, 80, orig, orig_len, AT(t[k]), "column enumeration (%s BY %s)", t[k].text,
+                               t[k + 2].text);
         }
     }
 
