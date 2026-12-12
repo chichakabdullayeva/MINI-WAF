@@ -37,7 +37,7 @@ void test_pass(void);
         if (a_ && e_ && strcmp(a_, e_) == 0) test_pass();                   \
         else {                                                              \
             char d_[512];                                                   \
-            snprintf(d_, sizeof d_, "got \"%s\", expected \"%s\"",          \
+            snprintf(d_, sizeof d_, "got \"%.200s\", expected \"%.200s\"",          \
                      a_ ? a_ : "(null)", e_ ? e_ : "(null)");               \
             test_fail(__FILE__, __LINE__, #actual, d_);                     \
         }                                                                   \

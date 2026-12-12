@@ -1,0 +1,75 @@
+# Mini WAF built-in rules
+#
+# Format (one rule per line, '|' separated):
+#   id | category | severity | level | action | targets | operator | argument | message
+#
+# severity : low (2 pts) | medium (3) | high (4) | critical (5) | auto (detectors)
+# level    : rule runs when sensitivity >= level (1 low .. 4 paranoid)
+# action   : score = add to the anomaly score, deny = block on match, log = record only
+# targets  : PATH URI ARGS QUERY_ARGS BODY_ARGS ARGS_NAMES BODY COOKIES HEADERS
+#            HEADER:<name> RESPONSE_BODY RESPONSE_HEADERS REQUEST
+# operator : detect <sqli|xss|traversal|lfi|rfi|cmdi|ssrf> | builtin <check>
+#            regex <POSIX ERE, case-insensitive> | contains <text> | pm <a,b,c>
+#
+# Values are normalized (URL/HTML/Unicode decoded, lower-cased) before matching.
+# Custom rules created from the dashboard get ids >= 100000 and are stored in
+# data/custom.rules.
+
+# ---------------------------------------------------------------- protocol
+1001 | protocol  | high     | 1 | deny  | REQUEST | builtin | method_allowed      | HTTP method not allowed
+1002 | smuggling | critical | 1 | deny  | REQUEST | builtin | smuggling           | HTTP request smuggling indicator
+1003 | protocol  | high     | 1 | score | REQUEST | builtin | malformed           | Malformed HTTP request
+1004 | protocol  | low      | 2 | score | REQUEST | builtin | missing_host        | HTTP/1.1 request without Host header
+1005 | protocol  | medium   | 1 | score | REQUEST | builtin | absolute_uri        | Absolute-form request target (proxy abuse)
+1006 | protocol  | medium   | 1 | score | REQUEST | builtin | bad_host            | Invalid Host header value
+1007 | protocol  | high     | 1 | score | ARGS,COOKIES,HEADERS | builtin | crlf_injection | CRLF / HTTP response splitting injection
+
+# ---------------------------------------------------------------- evasion & policy
+1101 | evasion   | medium   | 1 | score | REQUEST | builtin | encoding_evasion    | Encoding evasion technique
+1102 | traversal | high     | 1 | score | PATH    | builtin | path_escape         | Request path escapes the web root
+1103 | policy    | medium   | 1 | score | REQUEST | builtin | arg_limits          | Request exceeds argument limits
+1104 | policy    | high     | 1 | score | ARGS_NAMES,BODY_ARGS | builtin | prototype_pollution | JavaScript prototype pollution attempt
+1105 | policy    | low      | 3 | score | REQUEST | builtin | param_pollution     | HTTP parameter pollution (duplicate parameters)
+1106 | policy    | medium   | 1 | score | PATH    | regex   | /\.(git|svn|hg|bzr)(/|$)|/\.(env|htaccess|htpasswd|ds_store)$|\.(bak|old|orig|swp|sql|db|sqlite|config|ini|log|pem|key)$ | Access to sensitive or backup file
+1107 | policy    | medium   | 2 | score | PATH    | pm      | /wp-admin/install.php,/phpmyadmin,/server-status,/actuator/env,/actuator/heapdump,/.aws/credentials,/cgi-bin/,/manager/html,/console/login | Probe for administrative or debug endpoint
+
+# ---------------------------------------------------------------- scanners
+1201 | scanner   | high     | 1 | score | HEADER:User-Agent | pm | sqlmap,nikto,nmap,masscan,acunetix,nessus,openvas,wpscan,dirbuster,gobuster,feroxbuster,ffuf,wfuzz,hydra,zgrab,nuclei,havij,w3af,arachni,skipfish,jaeles,commix,xsstrike,dalfox,whatweb,burpcollaborator | Known attack tool User-Agent
+1202 | scanner   | low      | 2 | score | REQUEST | builtin | missing_user_agent  | Missing or empty User-Agent
+1203 | scanner   | low      | 3 | score | HEADER:User-Agent | pm | python-requests,go-http-client,libwww-perl,curl/,wget/,java/,okhttp,httpclient,scrapy | Scripted HTTP client User-Agent
+
+# ---------------------------------------------------------------- injection detectors
+2001 | sqli      | auto     | 1 | score | ARGS,COOKIES,BODY,ARGS_NAMES | detect | sqli | SQL injection
+2002 | sqli      | auto     | 2 | score | HEADER:User-Agent,HEADER:Referer,HEADER:X-Forwarded-For | detect | sqli | SQL injection in header
+2003 | sqli      | high     | 1 | score | ARGS,COOKIES,BODY | regex | (^|[^a-z])(sleep|benchmark|pg_sleep)[[:space:]]*\([[:space:]]*[0-9]+ | Time-based SQL injection function
+
+3001 | xss       | auto     | 1 | score | ARGS,COOKIES,BODY,ARGS_NAMES,PATH | detect | xss | Cross-site scripting
+3002 | xss       | auto     | 2 | score | HEADER:Referer,HEADER:User-Agent | detect | xss | Cross-site scripting in header
+
+4001 | traversal | auto     | 1 | score | ARGS,COOKIES,BODY | detect | traversal | Path traversal
+4002 | traversal | auto     | 1 | score | PATH,URI | detect | traversal | Path traversal in URL
+4101 | lfi       | auto     | 1 | score | ARGS,COOKIES,BODY,PATH | detect | lfi | Local file inclusion
+4201 | rfi       | auto     | 1 | score | QUERY_ARGS,BODY_ARGS | detect | rfi | Remote file inclusion
+
+5001 | cmdi      | auto     | 1 | score | ARGS,COOKIES,BODY | detect | cmdi | OS command injection
+5002 | cmdi      | auto     | 1 | score | HEADERS | detect | cmdi | OS command injection in header (e.g. Shellshock)
+
+6001 | ssrf      | auto     | 1 | score | ARGS,BODY | detect | ssrf | Server-side request forgery
+6002 | ssrf      | auto     | 2 | score | HEADER:X-Forwarded-Host,HEADER:Referer | detect | ssrf | SSRF via header
+
+7001 | xxe       | critical | 1 | score | BODY | builtin | xxe | XML external entity (XXE) injection
+
+# ---------------------------------------------------------------- signatures
+8001 | cmdi      | critical | 1 | score | ARGS,BODY,HEADERS | regex | \$\{jndi:(ldap|ldaps|rmi|dns|iiop|nis|corba|nds|http)s?: | Log4Shell JNDI lookup (CVE-2021-44228)
+8002 | cmdi      | critical | 1 | score | ARGS,BODY,HEADERS | regex | \$\{(lower|upper|env|sys|::-)[^}]*\}.*jndi | Obfuscated Log4Shell JNDI lookup
+8003 | cmdi      | critical | 1 | score | ARGS,BODY | regex | class\.module\.classloader | Spring4Shell class loader manipulation (CVE-2022-22965)
+8004 | cmdi      | high     | 1 | score | ARGS,BODY | regex | \{\{.*(__class__|__globals__|__builtins__|__subclasses__|config\.items|request\.application).*\}\} | Server-side template injection (Jinja2)
+8005 | cmdi      | high     | 2 | score | ARGS,BODY | regex | \$\{[^}]*(runtime|processbuilder|getclass|exec)[^}]*\} | Expression language injection
+8006 | sqli      | high     | 1 | score | ARGS,BODY | regex | \$(where|ne|gt|regex|expr|function)[^a-z] | NoSQL operator injection
+8007 | lfi       | high     | 1 | score | ARGS,BODY | pm | /etc/passwd,/etc/shadow,c:\windows\system32,/proc/self/environ | Sensitive system file name in parameter
+
+# ---------------------------------------------------------------- response inspection (information leakage)
+9001 | infoleak  | medium   | 1 | log | RESPONSE_BODY | pm | you have an error in your sql syntax,unclosed quotation mark after the character string,ora-01756,ora-00933,pg_query():,psqlexception,sqlstate[,sqlite3.operationalerror,microsoft ole db provider for sql server,syntax error at or near | Database error message leaked in response
+9002 | infoleak  | medium   | 1 | log | RESPONSE_BODY | pm | traceback (most recent call last),exception in thread "main",at java.lang.,php fatal error,php warning:,stack trace:,system.nullreferenceexception,unhandled exception | Stack trace leaked in response
+9003 | infoleak  | high     | 1 | log | RESPONSE_BODY | pm | root:x:0:0:,-----begin rsa private key-----,-----begin openssh private key-----,-----begin private key-----,aws_secret_access_key | Sensitive file content leaked in response
+9004 | infoleak  | low      | 2 | log | RESPONSE_BODY | regex | <title>index of / | Directory listing exposed
