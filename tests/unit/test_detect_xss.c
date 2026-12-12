@@ -19,7 +19,7 @@ static const char *const xss_attacks[] = {
     "%3Cscript%3Ealert(1)%3C%2Fscript%3E",
     "%253Cscript%253Ealert(1)%253C%252Fscript%253E",
     "&lt;img src=x onerror=alert(1)&gt;",
-    "\xef\xbc\x9cscript\xef\xbc\x9e" "alert(1)\xef\xbc\x9c/script\xef\xbc\x9e",
+    "\xef\xbc\x9cscript\xef\xbc\x9e\x61lert(1)\xef\xbc\x9c/script\xef\xbc\x9e",
     "<details open ontoggle=alert(1)>",
     "<object data=\"data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==\"></object>",
     "<iframe srcdoc=\"&lt;script&gt;alert(1)&lt;/script&gt;\">",
