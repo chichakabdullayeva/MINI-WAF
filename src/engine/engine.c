@@ -318,7 +318,7 @@ static void value_location(const struct ivalue *v, char *buf, size_t sz)
     if (v->target == TGT_PATH || v->target == TGT_URI || v->target == TGT_BODY)
         snprintf(buf, sz, "%s", target_label(v->target));
     else
-        snprintf(buf, sz, "%s:%s", target_label(v->target), v->name);
+        snprintf(buf, sz, "%s:%.72s", target_label(v->target), v->name);
 }
 
 static void snippet(const char *s, size_t len, size_t at, char *out, size_t outsz)
